@@ -1,4 +1,4 @@
-# Generated from github.com/jmpa-io/makefile-builder, version 5d20337c08
+# Generated from github.com/jmpa-io/makefile-builder, version c72b878ade
 
 #
 # This Makefile is designed to be generic across ALL repositories.
@@ -626,7 +626,7 @@ ifeq ($(WORKFLOW_FILES),)
 	@echo "No GitHub Action workflows to lint."
 else
 	@failed=0; $(foreach file,$(WORKFLOW_FILES), \
-		actionlint -config-file "$(ACTIONLINT_CONFIG_FILE)" "$(file)" || failed=1; \
+		actionlint $(if $(wildcard $(ACTIONLINT_CONFIG_FILE)),-config-file "$(ACTIONLINT_CONFIG_FILE)") "$(file)" || failed=1; \
 	) \
 	[ $$failed -eq 0 ] || $(LINT_FAILED)
 endif
@@ -764,7 +764,7 @@ else
 		-v \
 		--tb=short \
 		--cov=src \
-		--cov-config=$(GIT_ROOT)/.coveragerc \
+		$(if $(wildcard $(GIT_ROOT)/.coveragerc),--cov-config=$(GIT_ROOT)/.coveragerc) \
 		--cov-report=xml:$@ \
 		--cov-report=term \
 		. || [ $$? -eq 5 ] # exit code 5 = no tests collected, which isn't a failure.
@@ -1080,14 +1080,14 @@ binaries-go-%: print-go-version
 	@$(foreach os,$(SUPPORTED_OPERATING_SYSTEMS), \
 		$(foreach arch,$(SUPPORTED_ARCHITECTURES), \
 			BUILDING_OS=$(os) BUILDING_ARCH=$(arch) \
-			$(MAKE) --no-print-directory binary-go-$*; \
+			$(MAKE) --no-print-directory binary-go-$* || exit 1; \
 		) \
 	)
 
 binaries-go: ## ** Builds Go binaries for every Go service.
 binaries-go:
 	@$(foreach service,$(CMD_SERVICES_GO), \
-		$(MAKE) --no-print-directory binaries-go-$(service); \
+		$(MAKE) --no-print-directory binaries-go-$(service) || exit 1; \
 	)
 
 PHONY += print-go-version
@@ -1272,7 +1272,7 @@ define push_image
 	@test -z "$(CI)" || echo "##[endgroup]"
 	@test -z "$(CI)" || echo "##[group]Pushing $(1) to AWS ECR in $(AWS_ACCOUNT_ID)."
 	@$(foreach tag,$(TAGS), \
-		docker push $(ECR)/$(1):$(tag); \
+		docker push $(ECR)/$(1):$(tag) || exit 1; \
 	)
 	@test -z "$(CI)" || echo "##[endgroup]"
 endef
@@ -1329,7 +1329,7 @@ define promote_image
 	@test -z "$(CI)" || echo "##[endgroup]"
 	@test -z "$(CI)" || echo "##[group]Pushing $(1) to AWS ECR in $(AWS_ACCOUNT_ID)."
 	@$(foreach tag,$(TAGS), \
-		docker push $(ECR)/$(1):$(tag); \
+		docker push $(ECR)/$(1):$(tag) || exit 1; \
 	)
 	@test -z "$(CI)" || echo "##[endgroup]"
 endef
