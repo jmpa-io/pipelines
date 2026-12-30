@@ -1,13 +1,14 @@
-# Generated from github.com/jmpa-io/makefile-builder @ 6e3de3e
+# Generated from github.com/jmpa-io/makefile-builder, version 5d20337c08
 
 #
 # This Makefile is designed to be generic across ALL repositories.
 #
-# The original source code for this Makefile can be found here:
-# https://github.com/jmpa-io/root-template/blob/main/Makefile.common.mk
+# This file is generated. Its source is the 'makefiles' directory here:
+# https://github.com/jmpa-io/makefile-builder
 #
 # PLEASE NOTE:
-# Any changes to this Makefile should be made there instead.
+# Any changes to this Makefile should be made there instead, or they will be
+# overwritten by the next sync.
 
 # ---
 
@@ -479,6 +480,13 @@ PHONY += \
 # Vars.
 #
 
+# When 'false', lint findings fail the 'lint-*' targets. Set it in your own
+# Makefile to make linting strict. 'lint-cf' has its own, stricter, switch.
+LINT_ALLOW_FAILURE ?= true
+
+# Run when a linter reports findings.
+LINT_FAILED = [ "$(LINT_ALLOW_FAILURE)" = "true" ]
+
 # The path to the Actionlint config file, in relation to this Makefile.
 ACTIONLINT_CONFIG_FILE ?= actionlint.yaml
 
@@ -509,7 +517,8 @@ lint-sh:
 ifeq ($(SH_FILES),)
 	@echo "No *.sh files to lint."
 else
-	@$(foreach file,$(SH_FILES), - shellcheck "$(file)";)
+	@failed=0; $(foreach file,$(SH_FILES), shellcheck "$(file)" || failed=1;) \
+	[ $$failed -eq 0 ] || $(LINT_FAILED)
 endif
 	@test -z "$(CI)" || echo "##[endgroup]"
 
@@ -519,9 +528,10 @@ lint-powershell:
 ifeq ($(POWERSHELL_FILES),)
 	@echo "No *.ps1 files to lint."
 else
-	@$(foreach file,$(POWERSHELL_FILES), \
-		pwsh -Command "Invoke-ScriptAnalyzer -Path '$(file)' -Severity Warning,Error" || true; \
-	)
+	@failed=0; $(foreach file,$(POWERSHELL_FILES), \
+		pwsh -Command "Invoke-ScriptAnalyzer -Path '$(file)' -Severity Warning,Error -EnableExit" || failed=1; \
+	) \
+	[ $$failed -eq 0 ] || $(LINT_FAILED)
 endif
 	@test -z "$(CI)" || echo "##[endgroup]"
 
@@ -531,7 +541,7 @@ lint-go:
 ifeq ($(GO_FILES),)
 	@echo "No *.go files to lint."
 else
-	@golangci-lint run -v --allow-parallel-runners ./... --timeout 5m || true
+	@golangci-lint run -v --allow-parallel-runners ./... --timeout 5m || $(LINT_FAILED)
 endif
 	@test -z "$(CI)" || echo "##[endgroup]"
 
@@ -551,7 +561,7 @@ lint-py:
 ifeq ($(PYTHON_FILES),)
 	@echo "No Python files to lint."
 else
-	@ruff check $(PYTHON_FILES) || true
+	@ruff check $(PYTHON_FILES) || $(LINT_FAILED)
 endif
 	@test -z "$(CI)" || echo "##[endgroup]"
 
@@ -589,9 +599,10 @@ lint-sam:
 ifeq ($(SAM_TEMPLATE_FILES),)
 	@echo "No AWS SAM templates found to lint."
 else
-	@$(foreach file,$(SAM_TEMPLATE_FILES), \
-		- sam validate --region $(AWS_REGION) -t "$(file)"; \
-	)
+	@failed=0; $(foreach file,$(SAM_TEMPLATE_FILES), \
+		sam validate --region $(AWS_REGION) -t "$(file)" || failed=1; \
+	) \
+	[ $$failed -eq 0 ] || $(LINT_FAILED)
 endif
 	@test -z "$(CI)" || echo "##[endgroup]"
 
@@ -601,9 +612,10 @@ lint-docker:
 ifeq ($(DOCKERFILES),)
 	@echo "No Dockerfiles to lint."
 else
-	@$(foreach file,$(DOCKERFILES), \
-		hadolint "$(file)" || true; \
-	)
+	@failed=0; $(foreach file,$(DOCKERFILES), \
+		hadolint "$(file)" || failed=1; \
+	) \
+	[ $$failed -eq 0 ] || $(LINT_FAILED)
 endif
 	@test -z "$(CI)" || echo "##[endgroup]"
 
@@ -613,9 +625,10 @@ lint-workflows:
 ifeq ($(WORKFLOW_FILES),)
 	@echo "No GitHub Action workflows to lint."
 else
-	@$(foreach file,$(WORKFLOW_FILES), \
-		actionlint -config-file "$(ACTIONLINT_CONFIG_FILE)" "$(file)" || true; \
-	)
+	@failed=0; $(foreach file,$(WORKFLOW_FILES), \
+		actionlint -config-file "$(ACTIONLINT_CONFIG_FILE)" "$(file)" || failed=1; \
+	) \
+	[ $$failed -eq 0 ] || $(LINT_FAILED)
 endif
 	@test -z "$(CI)" || echo "##[endgroup]"
 
@@ -625,7 +638,7 @@ lint-rust:
 ifeq ($(RUST_FILES),)
 	@echo "No Rust files to lint."
 else
-	@cargo clippy --all-targets --all-features -- -D warnings || true
+	@cargo clippy --all-targets --all-features -- -D warnings || $(LINT_FAILED)
 endif
 	@test -z "$(CI)" || echo "##[endgroup]"
 
@@ -635,7 +648,7 @@ lint-ts:
 ifeq ($(TS_FILES),)
 	@echo "No TypeScript files to lint."
 else
-	@eslint $(TS_FILES) || true
+	@eslint $(TS_FILES) || $(LINT_FAILED)
 endif
 	@test -z "$(CI)" || echo "##[endgroup]"
 
@@ -645,7 +658,7 @@ lint-ansible:
 ifeq ($(ANSIBLE_CFG),)
 	@echo "No Ansible configuration found to lint."
 else
-	@ansible-lint || true
+	@ansible-lint || $(LINT_FAILED)
 endif
 	@test -z "$(CI)" || echo "##[endgroup]"
 
@@ -655,8 +668,8 @@ lint-tf:
 ifeq ($(TF_FILES),)
 	@echo "No Terraform files to lint."
 else
-	@terraform fmt -check -recursive || true
-	@tflint --recursive || true
+	@terraform fmt -check -recursive || $(LINT_FAILED)
+	@tflint --recursive || $(LINT_FAILED)
 endif
 	@test -z "$(CI)" || echo "##[endgroup]"
 
@@ -666,7 +679,7 @@ lint-csharp:
 ifeq ($(CS_FILES),)
 	@echo "No C# files to lint."
 else
-	@dotnet format --verify-no-changes || true
+	@dotnet format --verify-no-changes || $(LINT_FAILED)
 endif
 	@test -z "$(CI)" || echo "##[endgroup]"
 
@@ -773,7 +786,7 @@ ifeq ($(RUST_FILES),)
 else
 	@cargo --version
 	@$(foreach svc,$(CMD_SERVICES_RUST), \
-		cargo test --manifest-path cmd/$(svc)/Cargo.toml;)
+		cargo test --manifest-path cmd/$(svc)/Cargo.toml || exit 1;)
 endif
 	@test -z "$(CI)" || echo "##[endgroup]"
 
@@ -792,7 +805,7 @@ else
 	@node --version
 	@$(foreach svc,$(CMD_SERVICES_TS), \
 		echo "Testing $(svc)..." && \
-		cd cmd/$(svc) && npm ci --silent && npx jest && cd -;)
+		(cd cmd/$(svc) && npm ci --silent && npx jest) || exit 1;)
 endif
 	@test -z "$(CI)" || echo "##[endgroup]"
 
@@ -812,7 +825,7 @@ ifeq ($(CS_FILES),)
 else
 	@dotnet --version
 	@$(foreach svc,$(CMD_SERVICES_CSHARP), \
-		dotnet test cmd/$(svc)/;)
+		dotnet test cmd/$(svc)/ || exit 1;)
 endif
 	@test -z "$(CI)" || echo "##[endgroup]"
 
