@@ -1,4 +1,4 @@
-# Generated from github.com/jmpa-io/makefile-builder, version c72b878ade
+# Generated from github.com/jmpa-io/makefile-builder, version 015ee7204f
 
 #
 # This Makefile is designed to be generic across ALL repositories.
@@ -767,6 +767,7 @@ else
 		$(if $(wildcard $(GIT_ROOT)/.coveragerc),--cov-config=$(GIT_ROOT)/.coveragerc) \
 		--cov-report=xml:$@ \
 		--cov-report=term \
+		$(foreach module,$(GIT_SUBMODULES),--ignore=$(module)) \
 		. || [ $$? -eq 5 ] # exit code 5 = no tests collected, which isn't a failure.
 endif
 	@test -z "$(CI)" || echo "##[endgroup]"
